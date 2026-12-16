@@ -1,4 +1,7 @@
 
-name = "viralkandmms-bot"
+name = "viralkandmms"
 main = "src/index.js"
 compatibility_date = "2026-12-16"
+
+[vars]
+APP_NAME = "Viralkandmms.in"
