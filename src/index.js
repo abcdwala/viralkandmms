@@ -889,7 +889,10 @@ export default {
     if (request.method === "GET" && url.pathname === "/health") {
       return Response.json({ status: "healthy", version: "5.0" });
     }
-
+     // PUBLIC STATIC ASSETS
+if (request.method === "GET" && env.ASSETS) {
+  return env.ASSETS.fetch(request);
+}
     if (request.method !== "POST" || url.pathname !== "/telegram") {
       return new Response("Not Found", { status: 404 });
     }
