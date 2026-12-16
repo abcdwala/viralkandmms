@@ -370,39 +370,108 @@ notify(status==="approved"?"Marked reviewed. This does not publish the item.":"Q
 await loadTable("import_queue");await loadStats();
 }
 
+function cleanArrayField(val){
+if(Array.isArray(val))return val.map(v=>String(v).trim()).filter(Boolean);
+if(val===null||val===undefined)return [];
+if(typeof val==="string"){
+const t=val.trim();
+if(!t)return [];
+if(t.startsWith("[")){
+try{const p=JSON.parse(t);if(Array.isArray(p))return p.map(v=>String(v).trim()).filter(Boolean);}catch(_){}
+}
+return t.split(",").map(s=>s.trim()).filter(Boolean);
+}
+return [String(val).trim()].filter(Boolean);
+}
+
+function cleanNullableText(val){
+if(val===null||val===undefined)return null;
+if(typeof val==="string"){
+const t=val.trim();
+return t?t:null;
+}
+return val;
+}
+
+function buildVideoPayload(item,sampleRow,publishedAt){
+const sampleCols=sampleRow?new Set(Object.keys(sampleRow)):null;
+const allow=col=>!sampleCols||sampleCols.has(col);
+const rawVideoUrl=cleanNullableText(item.video_url);
+const rawSourceUrl=cleanNullableText(item.source_url);
+const finalVideoUrl=rawVideoUrl||rawSourceUrl;
+const payload={};
+
+const candidates={
+title:cleanNullableText(item.title)||(finalVideoUrl?"Untitled Video":"Queue Item #"+item.id),
+slug:cleanNullableText(item.slug),
+description:cleanNullableText(item.description),
+video_url:finalVideoUrl,
+source_url:rawSourceUrl,
+thumbnail_url:cleanNullableText(item.thumbnail_url)||cleanNullableText(item.poster_url),
+poster_url:cleanNullableText(item.poster_url)||cleanNullableText(item.thumbnail_url),
+duration:item.duration===""?null:item.duration,
+category_id:item.category_id===""?null:item.category_id,
+source_id:item.source_id===""?null:item.source_id,
+queue_id:item.id,
+tags:cleanArrayField(item.tags),
+status:"published",
+published_at:publishedAt
+};
+
+for(const [k,v] of Object.entries(candidates)){
+if(v!==undefined&&allow(k))payload[k]=v;
+}
+
+if(sampleRow){
+for(const [k,sampleVal] of Object.entries(sampleRow)){
+if(["id","created_at","updated_at","reviewed_at","published_at"].includes(k))continue;
+if(!(k in payload)&&k in item&&item[k]!==undefined){
+const val=Array.isArray(sampleVal)?cleanArrayField(item[k]):cleanNullableText(item[k]);
+if(val!==undefined)payload[k]=val;
+}
+}
+}
+return payload;
+}
+
+async function findExistingVideoId(item,payload){
+const checks=[];
+if(item?.id!==undefined&&item?.id!==null)checks.push({col:"queue_id",val:item.id});
+if(payload.video_url)checks.push({col:"video_url",val:payload.video_url});
+if(payload.source_url)checks.push({col:"source_url",val:payload.source_url});
+if(payload.slug)checks.push({col:"slug",val:payload.slug});
+
+for(const c of checks){
+const {data,error}=await client.from("videos").select("id").eq(c.col,c.val).limit(1);
+if(!error&&data&&data.length)return data[0].id;
+}
+return null;
+}
+
 async function syncQueueItemsToVideos(items){
 const {data:sampleRows}=await client.from("videos").select("*").limit(1);
-const knownCols=sampleRows&&sampleRows.length?Object.keys(sampleRows[0]):null;
-const skipCols=new Set(["id","created_at","updated_at","reviewed_at","published_at"]);
+const sampleRow=sampleRows&&sampleRows.length?sampleRows[0]:null;
 const now=new Date().toISOString();
-let synced=0;
+const syncedIds=[];
+const errors=[];
 
 for(const item of items){
-const payload={};
-for(const [k,v] of Object.entries(item)){
-if(skipCols.has(k)||v===undefined)continue;
-if(!knownCols||knownCols.includes(k))payload[k]=v;
-}
-if(!knownCols||knownCols.includes("status"))payload.status="published";
-if(knownCols&&knownCols.includes("published_at"))payload.published_at=now;
-if(knownCols&&knownCols.includes("queue_id")&&!payload.queue_id)payload.queue_id=item.id;
-if(knownCols&&knownCols.includes("video_url")&&!payload.video_url&&item.source_url)payload.video_url=item.source_url;
-
-const matchCol=payload.video_url?"video_url":(payload.source_url?"source_url":null);
-if(matchCol){
-const {data:existing}=await client.from("videos").select("id").eq(matchCol,payload[matchCol]).limit(1);
-if(existing&&existing.length){
-const {error}=await client.from("videos").update(payload).eq("id",existing[0].id);
+try{
+const payload=buildVideoPayload(item,sampleRow,now);
+const existingId=await findExistingVideoId(item,payload);
+if(existingId!==null&&existingId!==undefined){
+const {error}=await client.from("videos").update(payload).eq("id",existingId);
 if(error)throw error;
-synced++;
-continue;
-}
-}
+}else{
 const {error}=await client.from("videos").insert(payload);
 if(error)throw error;
-synced++;
 }
-return synced;
+syncedIds.push(item.id);
+}catch(e){
+errors.push("ID "+item.id+": "+(e.message||"Sync error"));
+}
+}
+return {syncedIds,errors,reviewedAt:now};
 }
 
 async function bulkAction(action){
@@ -421,13 +490,21 @@ try{
 let res;
 if(action==="publish"){
 const selectedItems=currentRows.filter(r=>selectedIds.has(String(r.id)));
-const syncedCount=await syncQueueItemsToVideos(selectedItems);
+const {syncedIds,errors,reviewedAt}=await syncQueueItemsToVideos(selectedItems);
+let updatedCount=0;
+if(syncedIds.length){
 res=await client.from("import_queue").update({
-status:"published",reviewed_at:new Date().toISOString()
-}).in("id",ids).select("id");
+status:"published",reviewed_at:reviewedAt
+}).in("id",syncedIds).select("id");
 if(res.error)throw res.error;
+updatedCount=res.data?.length||0;
+}
 selectedIds.clear();
-notify((res.data?.length||0)+" records published & "+syncedCount+" synced to videos.");
+if(errors.length){
+notify(updatedCount+" synced & published, "+errors.length+" failed ("+errors.join(" | ")+").",updatedCount?"good":"bad");
+}else{
+notify(updatedCount+" records published & synced to videos.");
+}
 await loadTable("import_queue");await loadStats();
 return;
 }else if(action==="reject"){
