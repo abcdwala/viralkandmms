@@ -8,6 +8,6 @@ keep_vars = true
 APP_NAME = "Viralkandmms.in"
 
 [assets]
-directory = "./public/"
+directory = "./public"
 binding = "ASSETS"
 run_worker_first = true
