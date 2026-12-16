@@ -4,57 +4,137 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Viralkandmms Admin</title>
+<title>Viralkandmms | Owner Admin</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#090812;color:#fff;font-family:Arial,sans-serif}
-.container{max-width:1100px;margin:auto;padding:22px}
-.card{background:#151322;border:1px solid #302544;border-radius:15px;padding:20px;margin:15px 0}
-h1,h2{color:#c69cff}
-input,button,select{width:100%;padding:13px;margin:7px 0;border-radius:9px;border:1px solid #423354;background:#0e0c18;color:white}
+.container{max-width:1200px;margin:auto;padding:18px}
+h1,h2,h3{color:#c69cff;margin-top:0}
+small,.muted{color:#b9a9cb}
+.card{background:#151322;border:1px solid #302544;border-radius:15px;padding:18px;margin:14px 0}
+input,button,select,textarea{width:100%;padding:12px;margin:6px 0;border-radius:9px;border:1px solid #423354;background:#0e0c18;color:white;font:inherit}
+textarea{min-height:190px;resize:vertical;font-family:monospace;font-size:13px}
 button{background:#762ce0;border:0;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
 button.secondary{background:#302442}
-.nav{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
-.item{padding:12px;background:#201a30;border-radius:9px;margin:8px 0;overflow-wrap:anywhere}
-small{color:#b9a9cb}
-.hidden{display:none}
+button.danger{background:#a52c50}
+button.success{background:#18794e}
+button.smallbtn{width:auto;padding:8px 12px;font-size:12px;margin:3px}
+.nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stat{background:#201a30;padding:15px;border-radius:12px;border:1px solid #392b50}
+.stat strong{display:block;font-size:25px;color:#d6b5ff;margin-top:7px}
+.item{padding:14px;background:#201a30;border:1px solid #392b50;border-radius:10px;margin:10px 0;overflow-wrap:anywhere}
+.item pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:#d0c3df;max-height:180px;overflow:auto}
+.row{display:flex;gap:7px;flex-wrap:wrap}
+.row button{flex:1;min-width:90px}
+.hidden{display:none!important}
 .status{color:#c7a4ff}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.top button{width:auto}
+#message{padding:10px;border-radius:8px;margin:8px 0;display:none;overflow-wrap:anywhere}
+#message.good{display:block;background:#123b2a;color:#9ef0c2}
+#message.bad{display:block;background:#451c2b;color:#ffb7c6}
+.pill{display:inline-block;padding:4px 8px;border-radius:20px;background:#382650;color:#e3caff;font-size:11px}
+.toolbar{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(min-width:700px){
+ .stats{grid-template-columns:repeat(3,1fr)}
+ .nav{grid-template-columns:repeat(3,1fr)}
+ .toolbar{grid-template-columns:2fr 1fr}
+}
 </style>
 </head>
 <body>
 <div class="container">
+
+<header class="top">
+ <div>
   <h1>VIRALKANDMMS</h1>
-  <small>OWNER ADMIN PANEL V1</small>
+  <small>OWNER CONTROL CENTER · V2</small>
+ </div>
+ <span class="pill">ADMIN PANEL</span>
+</header>
 
-  <section id="login" class="card">
-    <h2>Owner Login</h2>
-    <input id="email" type="email" placeholder="Admin email">
-    <input id="password" type="password" placeholder="Password">
-    <button onclick="login()">LOGIN</button>
-    <p id="loginMessage"></p>
-  </section>
+<div id="message"></div>
 
-  <section id="dashboard" class="hidden">
-    <div class="card">
-      <h2>Dashboard</h2>
-      <p id="welcome">Owner Panel</p>
-      <div class="nav">
-        <button onclick="loadTable('sources')">Sources</button>
-        <button onclick="loadTable('import_queue')">Import Queue</button>
-        <button onclick="loadTable('videos')">Videos</button>
-        <button onclick="loadTable('categories')">Categories</button>
-        <button onclick="loadTable('import_jobs')">Import Jobs</button>
-        <button onclick="loadTable('import_activity')">Activity</button>
-      </div>
-      <button class="secondary" onclick="logout()">LOGOUT</button>
-    </div>
+<section id="login" class="card">
+ <h2>Owner Login</h2>
+ <input id="email" type="email" placeholder="Admin email" autocomplete="username">
+ <input id="password" type="password" placeholder="Password" autocomplete="current-password">
+ <button id="loginBtn">LOGIN SECURELY</button>
+ <p id="loginMessage" class="muted"></p>
+</section>
 
-    <div class="card">
-      <h2 id="sectionTitle">Overview</h2>
-      <div id="results">Select a section above.</div>
-    </div>
-  </section>
+<section id="dashboard" class="hidden">
+
+ <div class="card">
+  <div class="top">
+   <div>
+    <h2>Dashboard Overview</h2>
+    <p id="welcome" class="muted">Owner Panel</p>
+   </div>
+   <button class="secondary smallbtn" id="refreshBtn">↻ Refresh</button>
+  </div>
+
+  <div class="stats">
+   <div class="stat">Sources<strong id="countSources">—</strong></div>
+   <div class="stat">Import Queue<strong id="countQueue">—</strong></div>
+   <div class="stat">Videos<strong id="countVideos">—</strong></div>
+   <div class="stat">Categories<strong id="countCategories">—</strong></div>
+   <div class="stat">Import Jobs<strong id="countJobs">—</strong></div>
+   <div class="stat">Activity Logs<strong id="countActivity">—</strong></div>
+  </div>
+ </div>
+
+ <div class="card">
+  <h2>Management</h2>
+  <div class="nav">
+   <button data-table="sources">Sources</button>
+   <button data-table="import_queue">Import Queue</button>
+   <button data-table="videos">Videos</button>
+   <button data-table="categories">Categories</button>
+   <button data-table="import_jobs">Import Jobs</button>
+   <button data-table="import_activity">Activity Logs</button>
+  </div>
+  <button class="secondary" id="logoutBtn">LOGOUT</button>
+ </div>
+
+ <div class="card">
+  <div class="top">
+   <h2 id="sectionTitle">Records</h2>
+   <button id="addBtn" class="smallbtn">+ Add Record</button>
+  </div>
+
+  <div class="toolbar">
+   <input id="searchInput" placeholder="Search records...">
+   <select id="statusFilter">
+    <option value="">All statuses</option>
+    <option value="pending">Pending</option>
+    <option value="approved">Approved</option>
+    <option value="published">Published</option>
+    <option value="rejected">Rejected</option>
+    <option value="failed">Failed</option>
+   </select>
+  </div>
+
+  <p id="recordInfo" class="muted"></p>
+  <div id="results">Select a section above.</div>
+ </div>
+
+</section>
+
+<!-- Record editor -->
+<section id="editor" class="card hidden">
+ <h2 id="editorTitle">Edit Record</h2>
+ <p class="muted">Record data JSON format mein edit karein. Existing ID ko change na karein.</p>
+ <textarea id="jsonEditor" spellcheck="false"></textarea>
+ <div class="row">
+  <button id="saveBtn">SAVE RECORD</button>
+  <button class="secondary" id="cancelBtn">CANCEL</button>
+ </div>
+</section>
+
 </div>
 
 <script>
@@ -62,109 +142,387 @@ const SUPABASE_URL = "https://sljopgkgtjdjngojhfda.supabase.co";
 const SUPABASE_KEY = "sb_publishable_Ps0P32M8EsNKw0-1YOg1hA_v9d2wZUi";
 
 const client = window.supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_KEY
+ SUPABASE_URL,
+ SUPABASE_KEY,
+ {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}
 );
 
 const allowedTables = [
-  "sources","import_queue","videos",
-  "categories","import_jobs","import_activity"
+ "sources","import_queue","videos",
+ "categories","import_jobs","import_activity"
 ];
 
+let currentTable = "";
+let currentRows = [];
+let editingRow = null;
+let editorMode = "edit";
+
+const $ = id => document.getElementById(id);
+
 function escapeHTML(value){
-  return String(value ?? "").replace(/[&<>"']/g, c => ({
-    "&":"&amp;","<":"&lt;",">":"&gt;",
-    '"':"&quot;","'":"&#39;"
-  })[c]);
+ return String(value ?? "").replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",
+  '"':"&quot;","'":"&#39;"
+ })[c]);
+}
+
+function notify(message,type="good"){
+ const box=$("message");
+ box.textContent=message;
+ box.className=type;
+ box.style.display="block";
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function clearNotify(){
+ $("message").style.display="none";
+}
+
+function showLogin(message=""){
+ $("login").classList.remove("hidden");
+ $("dashboard").classList.add("hidden");
+ $("editor").classList.add("hidden");
+ $("loginMessage").textContent=message;
+}
+
+function showDashboard(user){
+ $("login").classList.add("hidden");
+ $("dashboard").classList.remove("hidden");
+ $("welcome").textContent="Logged in: "+(user.email || "Admin");
 }
 
 async function checkOwner(){
-  const {data:{user}} = await client.auth.getUser();
-  if(!user) return showLogin();
+ const {data:{user},error:userError}=await client.auth.getUser();
 
-  const {data,error} = await client
-    .from("admin_users")
-    .select("role,is_active")
-    .eq("user_id",user.id)
-    .maybeSingle();
+ if(userError || !user){
+  showLogin();
+  return false;
+ }
 
-  if(error || !data || !data.is_active ||
-     !["owner","admin"].includes(data.role)){
-    await client.auth.signOut();
-    return showLogin("Access denied.");
-  }
+ const {data,error}=await client
+  .from("admin_users")
+  .select("role,is_active")
+  .eq("user_id",user.id)
+  .maybeSingle();
 
-  document.getElementById("login").classList.add("hidden");
-  document.getElementById("dashboard").classList.remove("hidden");
-  document.getElementById("welcome").textContent =
-    "Logged in: " + user.email;
-}
+ if(error || !data || !data.is_active ||
+    !["owner","admin"].includes(data.role)){
+  await client.auth.signOut();
+  showLogin("Access denied. Admin permission required.");
+  return false;
+ }
 
-function showLogin(error=""){
-  document.getElementById("login").classList.remove("hidden");
-  document.getElementById("dashboard").classList.add("hidden");
-  document.getElementById("loginMessage").textContent=error;
+ showDashboard(user);
+ await loadStats();
+ return true;
 }
 
 async function login(){
-  const email=document.getElementById("email").value.trim();
-  const password=document.getElementById("password").value;
+ clearNotify();
+ const email=$("email").value.trim();
+ const password=$("password").value;
 
-  const {error}=await client.auth.signInWithPassword({
-    email,password
-  });
+ if(!email || !password){
+  $("loginMessage").textContent="Email aur password enter karein.";
+  return;
+ }
 
-  if(error){
-    document.getElementById("loginMessage").textContent=error.message;
-    return;
-  }
+ $("loginBtn").disabled=true;
+ $("loginMessage").textContent="Signing in...";
 
-  await checkOwner();
+ try{
+  const {error}=await client.auth.signInWithPassword({email,password});
+  if(error) throw error;
+
+  const ok=await checkOwner();
+  if(!ok) return;
+
+  notify("Login successful.");
+ }catch(error){
+  $("loginMessage").textContent=error.message || "Login failed.";
+ }finally{
+  $("loginBtn").disabled=false;
+ }
 }
 
 async function logout(){
-  await client.auth.signOut();
-  showLogin();
+ await client.auth.signOut();
+ showLogin("You have been logged out.");
+ notify("Logged out successfully.");
+}
+
+async function getCount(table){
+ const {count,error}=await client
+  .from(table)
+  .select("*",{count:"exact",head:true});
+
+ if(error) return "Error";
+ return count ?? 0;
+}
+
+async function loadStats(){
+ const tables=[
+  ["sources","countSources"],
+  ["import_queue","countQueue"],
+  ["videos","countVideos"],
+  ["categories","countCategories"],
+  ["import_jobs","countJobs"],
+  ["import_activity","countActivity"]
+ ];
+
+ await Promise.all(tables.map(async ([table,target])=>{
+  $(target).textContent=await getCount(table);
+ }));
 }
 
 async function loadTable(table){
-  if(!allowedTables.includes(table)) return;
+ if(!allowedTables.includes(table)) return;
 
-  const title=document.getElementById("sectionTitle");
-  const results=document.getElementById("results");
-  title.textContent=table.toUpperCase();
-  results.textContent="Loading...";
+ clearNotify();
+ currentTable=table;
+ $("sectionTitle").textContent=table.replaceAll("_"," ").toUpperCase();
+ $("results").textContent="Loading records...";
+ $("recordInfo").textContent="";
+ $("editor").classList.add("hidden");
 
-  const {data,error}=await client
-    .from(table)
-    .select("*")
-    .order("created_at",{ascending:false})
-    .limit(30);
+ let result=await client.from(table).select("*").limit(100);
 
-  if(error){
-    results.textContent="Error: "+error.message;
-    return;
-  }
+ if(result.error){
+  $("results").textContent="Error: "+result.error.message;
+  return;
+ }
 
-  if(!data.length){
-    results.textContent="No records found.";
-    return;
-  }
+ currentRows=result.data || [];
 
-  results.innerHTML=data.map(row=>{
-    const id=escapeHTML(row.id);
-    const title=escapeHTML(row.title || row.name || row.event_type || "Record");
-    const status=escapeHTML(row.status || "");
-    return `<div class="item">
-      <b>${title}</b><br>
-      <small>ID: ${id} | ${status}</small>
-      <pre style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHTML(JSON.stringify(row,null,2))}</pre>
-    </div>`;
-  }).join("");
+ // Sort locally where created_at is available.
+ currentRows.sort((a,b)=>
+  String(b.created_at || "").localeCompare(String(a.created_at || ""))
+ );
+
+ renderRows();
 }
 
+function renderRows(){
+ const query=$("searchInput").value.trim().toLowerCase();
+ const filter=$("statusFilter").value.toLowerCase();
+
+ const rows=currentRows.filter(row=>{
+  const text=JSON.stringify(row).toLowerCase();
+  const status=String(row.status || "").toLowerCase();
+  return (!query || text.includes(query)) &&
+         (!filter || status===filter);
+ });
+
+ $("recordInfo").textContent=
+  rows.length+" records shown · "+currentRows.length+" loaded";
+
+ if(!rows.length){
+  $("results").innerHTML='<p class="muted">No matching records found.</p>';
+  return;
+ }
+
+ $("results").innerHTML=rows.map(row=>{
+  const originalIndex=currentRows.indexOf(row);
+  const heading=row.title || row.name || row.event_type ||
+                row.source_url || row.id || "Record";
+  const status=row.status || "No status";
+
+  return `
+   <div class="item">
+    <b>${escapeHTML(heading)}</b>
+    <p><small>ID: ${escapeHTML(row.id ?? "N/A")}</small></p>
+    <span class="pill">${escapeHTML(status)}</span>
+    <pre>${escapeHTML(JSON.stringify(row,null,2))}</pre>
+    <div class="row">
+     <button class="smallbtn" data-action="edit" data-index="${originalIndex}">EDIT</button>
+     ${tableActionButtons(row,originalIndex)}
+     <button class="smallbtn danger" data-action="delete" data-index="${originalIndex}">DELETE</button>
+    </div>
+   </div>`;
+ }).join("");
+}
+
+function tableActionButtons(row,index){
+ if(currentTable==="import_queue" && row.status==="pending"){
+  return `
+   <button class="smallbtn success" data-action="approve" data-index="${index}">APPROVE</button>
+   <button class="smallbtn danger" data-action="reject" data-index="${index}">REJECT</button>`;
+ }
+ return "";
+}
+
+function openEditor(mode,row=null){
+ editorMode=mode;
+ editingRow=row;
+
+ $("editorTitle").textContent=
+  mode==="add" ? "Add New "+currentTable :
+  "Edit "+currentTable+" Record";
+
+ $("jsonEditor").value=JSON.stringify(row || {},null,2);
+ $("editor").classList.remove("hidden");
+ $("editor").scrollIntoView({behavior:"smooth"});
+}
+
+async function saveRecord(){
+ let value;
+
+ try{
+  value=JSON.parse($("jsonEditor").value);
+ }catch(error){
+  notify("Invalid JSON: "+error.message,"bad");
+  return;
+ }
+
+ if(!value || Array.isArray(value) || typeof value!=="object"){
+  notify("JSON object required.","bad");
+  return;
+ }
+
+ $("saveBtn").disabled=true;
+
+ try{
+  if(editorMode==="add"){
+   delete value.id;
+   const {error}=await client.from(currentTable).insert(value);
+   if(error) throw error;
+   notify("Record added successfully.");
+  }else{
+   if(!editingRow || editingRow.id===undefined){
+    throw new Error("Record ID missing. Cannot update this record.");
+   }
+
+   if(String(value.id)!==String(editingRow.id)){
+    throw new Error("ID change allowed nahi hai.");
+   }
+
+   const {id,...updates}=value;
+   const {data,error}=await client
+    .from(currentTable)
+    .update(updates)
+    .eq("id",editingRow.id)
+    .select("id");
+
+   if(error) throw error;
+   if(!data || !data.length) throw new Error("No record updated. Check permissions.");
+   notify("Record updated successfully.");
+  }
+
+  $("editor").classList.add("hidden");
+  await loadTable(currentTable);
+  await loadStats();
+
+ }catch(error){
+  notify(error.message || "Save failed.","bad");
+ }finally{
+  $("saveBtn").disabled=false;
+ }
+}
+
+async function deleteRecord(index){
+ const row=currentRows[index];
+ if(!row || row.id===undefined) return;
+
+ if(!confirm("Is record ko permanently delete karna hai?")) return;
+
+ const {data,error}=await client
+  .from(currentTable)
+  .delete()
+  .eq("id",row.id)
+  .select("id");
+
+ if(error){
+  notify("Delete failed: "+error.message,"bad");
+  return;
+ }
+
+ if(!data || !data.length){
+  notify("Delete nahi hua. Database permissions check karein.","bad");
+  return;
+ }
+
+ notify("Record deleted.");
+ await loadTable(currentTable);
+ await loadStats();
+}
+
+async function queueAction(index,status){
+ const row=currentRows[index];
+ if(!row || row.id===undefined) return;
+
+ const action=status==="approved"?"approve":"reject";
+ if(!confirm("Is item ko "+action+" karna hai?")) return;
+
+ const updates={status};
+
+ if(status==="approved") updates.reviewed_at=new Date().toISOString();
+ if(status==="rejected") updates.reviewed_at=new Date().toISOString();
+
+ const {data,error}=await client
+  .from("import_queue")
+  .update(updates)
+  .eq("id",row.id)
+  .eq("status","pending")
+  .select("id");
+
+ if(error){
+  notify("Queue update failed: "+error.message,"bad");
+  return;
+ }
+
+ if(!data || !data.length){
+  notify("Item update nahi hua. Ho sakta hai status pehle hi change ho chuka ho.","bad");
+  return;
+ }
+
+ notify("Queue item "+status+".");
+ await loadTable("import_queue");
+ await loadStats();
+}
+
+$("results").addEventListener("click",async event=>{
+ const button=event.target.closest("button[data-action]");
+ if(!button) return;
+
+ const index=Number(button.dataset.index);
+ const action=button.dataset.action;
+
+ if(action==="edit") openEditor("edit",currentRows[index]);
+ if(action==="delete") await deleteRecord(index);
+ if(action==="approve") await queueAction(index,"approved");
+ if(action==="reject") await queueAction(index,"rejected");
+});
+
+$("loginBtn").addEventListener("click",login);
+$("logoutBtn").addEventListener("click",logout);
+$("refreshBtn").addEventListener("click",async()=>{
+ await loadStats();
+ if(currentTable) await loadTable(currentTable);
+ notify("Dashboard refreshed.");
+});
+
+document.querySelectorAll("[data-table]").forEach(button=>{
+ button.addEventListener("click",()=>loadTable(button.dataset.table));
+});
+
+$("addBtn").addEventListener("click",()=>{
+ if(!currentTable){
+  notify("Pehle koi management section select karein.","bad");
+  return;
+ }
+ openEditor("add",{});
+});
+
+$("saveBtn").addEventListener("click",saveRecord);
+$("cancelBtn").addEventListener("click",()=>{
+ $("editor").classList.add("hidden");
+});
+
+$("searchInput").addEventListener("input",renderRows);
+$("statusFilter").addEventListener("change",renderRows);
+
 client.auth.onAuthStateChange((event,session)=>{
-  if(event==="SIGNED_OUT") showLogin();
+ if(event==="SIGNED_OUT") showLogin();
 });
 
 checkOwner();
