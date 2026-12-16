@@ -208,7 +208,9 @@ async function fetchText(url) {
     signal: AbortSignal.timeout(15000)
   });
 
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  if (!response.ok) {
+  throw new Error(`HTTP ${response.status} - URL: ${url}`);
+  }
 
   const type = response.headers.get("content-type") || "";
   const text = await response.text();
