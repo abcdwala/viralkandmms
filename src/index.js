@@ -880,12 +880,8 @@ export default {
       return assetResponse;
     }
 
-    if (request.method === "GET" && url.pathname === "/") {
-      return Response.json({
-        status: "online",
-        project: "Viralkandmms.in",
-        version: "5.0"
-      });
+    if (request.method === "GET" && url.pathname === "/" && env.ASSETS) {
+  return env.ASSETS.fetch(request);
     }
 
     if (request.method === "GET" && url.pathname === "/health") {
