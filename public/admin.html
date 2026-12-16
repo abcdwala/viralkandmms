@@ -1,9 +1,9 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#090812">
 <title>Viralkandmms | Owner Admin</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -30,7 +30,6 @@ button.smallbtn{width:auto;padding:8px 12px;font-size:12px;margin:3px}
 .row{display:flex;gap:7px;flex-wrap:wrap}
 .row button{flex:1;min-width:90px}
 .hidden{display:none!important}
-.status{color:#c7a4ff}
 .top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .top button{width:auto}
 #message{padding:10px;border-radius:8px;margin:8px 0;display:none;overflow-wrap:anywhere}
@@ -38,10 +37,15 @@ button.smallbtn{width:auto;padding:8px 12px;font-size:12px;margin:3px}
 #message.bad{display:block;background:#451c2b;color:#ffb7c6}
 .pill{display:inline-block;padding:4px 8px;border-radius:20px;background:#382650;color:#e3caff;font-size:11px}
 .toolbar{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bulkbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#201a30;padding:10px;border-radius:10px;margin:10px 0}
+.bulkbar label{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.check{width:18px;height:18px;margin:0;accent-color:#9b65f5}
+.itemhead{display:flex;gap:10px;align-items:flex-start}
+.itembody{min-width:0;flex:1}
 @media(min-width:700px){
- .stats{grid-template-columns:repeat(3,1fr)}
- .nav{grid-template-columns:repeat(3,1fr)}
- .toolbar{grid-template-columns:2fr 1fr}
+.stats{grid-template-columns:repeat(3,1fr)}
+.nav{grid-template-columns:repeat(3,1fr)}
+.toolbar{grid-template-columns:2fr 1fr}
 }
 </style>
 </head>
@@ -49,482 +53,442 @@ button.smallbtn{width:auto;padding:8px 12px;font-size:12px;margin:3px}
 <div class="container">
 
 <header class="top">
- <div>
-  <h1>VIRALKANDMMS</h1>
-  <small>OWNER CONTROL CENTER · V2</small>
- </div>
- <span class="pill">ADMIN PANEL</span>
+<div><h1>VIRALKANDMMS</h1><small>OWNER CONTROL CENTER · V3</small></div>
+<span class="pill">ADMIN PANEL</span>
 </header>
 
 <div id="message"></div>
 
 <section id="login" class="card">
- <h2>Owner Login</h2>
- <input id="email" type="email" placeholder="Admin email" autocomplete="username">
- <input id="password" type="password" placeholder="Password" autocomplete="current-password">
- <button id="loginBtn">LOGIN SECURELY</button>
- <p id="loginMessage" class="muted"></p>
+<h2>Owner Login</h2>
+<input id="email" type="email" placeholder="Admin email" autocomplete="username">
+<input id="password" type="password" placeholder="Password" autocomplete="current-password">
+<button id="loginBtn">LOGIN SECURELY</button>
+<p id="loginMessage" class="muted"></p>
 </section>
 
 <section id="dashboard" class="hidden">
 
- <div class="card">
-  <div class="top">
-   <div>
-    <h2>Dashboard Overview</h2>
-    <p id="welcome" class="muted">Owner Panel</p>
-   </div>
-   <button class="secondary smallbtn" id="refreshBtn">↻ Refresh</button>
-  </div>
+<div class="card">
+<div class="top">
+<div><h2>Dashboard Overview</h2><p id="welcome" class="muted">Owner Panel</p></div>
+<button class="secondary smallbtn" id="refreshBtn">↻ Refresh</button>
+</div>
+<div class="stats">
+<div class="stat">Sources<strong id="countSources">—</strong></div>
+<div class="stat">Import Queue<strong id="countQueue">—</strong></div>
+<div class="stat">Videos<strong id="countVideos">—</strong></div>
+<div class="stat">Categories<strong id="countCategories">—</strong></div>
+<div class="stat">Import Jobs<strong id="countJobs">—</strong></div>
+<div class="stat">Activity Logs<strong id="countActivity">—</strong></div>
+</div>
+</div>
 
-  <div class="stats">
-   <div class="stat">Sources<strong id="countSources">—</strong></div>
-   <div class="stat">Import Queue<strong id="countQueue">—</strong></div>
-   <div class="stat">Videos<strong id="countVideos">—</strong></div>
-   <div class="stat">Categories<strong id="countCategories">—</strong></div>
-   <div class="stat">Import Jobs<strong id="countJobs">—</strong></div>
-   <div class="stat">Activity Logs<strong id="countActivity">—</strong></div>
-  </div>
- </div>
+<div class="card">
+<h2>Management</h2>
+<div class="nav">
+<button data-table="sources">Sources</button>
+<button data-table="import_queue">Import Queue</button>
+<button data-table="videos">Videos</button>
+<button data-table="categories">Categories</button>
+<button data-table="import_jobs">Import Jobs</button>
+<button data-table="import_activity">Activity Logs</button>
+</div>
+<button class="secondary" id="logoutBtn">LOGOUT</button>
+</div>
 
- <div class="card">
-  <h2>Management</h2>
-  <div class="nav">
-   <button data-table="sources">Sources</button>
-   <button data-table="import_queue">Import Queue</button>
-   <button data-table="videos">Videos</button>
-   <button data-table="categories">Categories</button>
-   <button data-table="import_jobs">Import Jobs</button>
-   <button data-table="import_activity">Activity Logs</button>
-  </div>
-  <button class="secondary" id="logoutBtn">LOGOUT</button>
- </div>
+<div class="card">
+<div class="top">
+<h2 id="sectionTitle">Records</h2>
+<button id="addBtn" class="smallbtn">+ Add Record</button>
+</div>
 
- <div class="card">
-  <div class="top">
-   <h2 id="sectionTitle">Records</h2>
-   <button id="addBtn" class="smallbtn">+ Add Record</button>
-  </div>
+<div class="toolbar">
+<input id="searchInput" placeholder="Search records...">
+<select id="statusFilter">
+<option value="">All statuses</option>
+<option value="pending">Pending</option>
+<option value="approved">Approved</option>
+<option value="published">Published</option>
+<option value="rejected">Rejected</option>
+<option value="failed">Failed</option>
+</select>
+</div>
 
-  <div class="toolbar">
-   <input id="searchInput" placeholder="Search records...">
-   <select id="statusFilter">
-    <option value="">All statuses</option>
-    <option value="pending">Pending</option>
-    <option value="approved">Approved</option>
-    <option value="published">Published</option>
-    <option value="rejected">Rejected</option>
-    <option value="failed">Failed</option>
-   </select>
-  </div>
+<div id="bulkbar" class="bulkbar hidden">
+<label><input id="selectAll" class="check" type="checkbox"> Select all visible</label>
+<span id="selectedCount" class="muted">0 selected</span>
+<button id="bulkPublish" class="smallbtn success">PUBLISH SELECTED</button>
+<button id="bulkReject" class="smallbtn danger">REJECT SELECTED</button>
+<button id="bulkPending" class="smallbtn secondary">SET PENDING</button>
+<button id="bulkDelete" class="smallbtn danger">DELETE SELECTED</button>
+<button id="clearSelection" class="smallbtn secondary">CLEAR</button>
+</div>
 
-  <p id="recordInfo" class="muted"></p>
-  <div id="results">Select a section above.</div>
- </div>
-
+<p id="recordInfo" class="muted"></p>
+<div id="results">Select a section above.</div>
+</div>
 </section>
 
-<!-- Record editor -->
 <section id="editor" class="card hidden">
- <h2 id="editorTitle">Edit Record</h2>
- <p class="muted">Record data JSON format mein edit karein. Existing ID ko change na karein.</p>
- <textarea id="jsonEditor" spellcheck="false"></textarea>
- <div class="row">
-  <button id="saveBtn">SAVE RECORD</button>
-  <button class="secondary" id="cancelBtn">CANCEL</button>
- </div>
+<h2 id="editorTitle">Edit Record</h2>
+<p class="muted">Record data JSON format mein edit karein. Existing ID ko change na karein.</p>
+<textarea id="jsonEditor" spellcheck="false"></textarea>
+<div class="row">
+<button id="saveBtn">SAVE RECORD</button>
+<button class="secondary" id="cancelBtn">CANCEL</button>
+</div>
 </section>
-
 </div>
 
 <script>
-const SUPABASE_URL = "https://sljopgkgtjdjngojhfda.supabase.co";
-const SUPABASE_KEY = "sb_publishable_Ps0P32M8EsNKw0-1YOg1hA_v9d2wZUi";
+const SUPABASE_URL="https://sljopgkgtjdjngojhfda.supabase.co";
+const SUPABASE_KEY="sb_publishable_Ps0P32M8EsNKw0-1YOg1hA_v9d2wZUi";
 
-const client = window.supabase.createClient(
- SUPABASE_URL,
- SUPABASE_KEY,
- {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}
+const client=window.supabase.createClient(
+SUPABASE_URL,SUPABASE_KEY,
+{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}
 );
 
-const allowedTables = [
- "sources","import_queue","videos",
- "categories","import_jobs","import_activity"
-];
+const allowedTables=["sources","import_queue","videos","categories","import_jobs","import_activity"];
+let currentTable="",currentRows=[],editingRow=null,editorMode="edit",selectedIds=new Set();
+const $=id=>document.getElementById(id);
 
-let currentTable = "";
-let currentRows = [];
-let editingRow = null;
-let editorMode = "edit";
-
-const $ = id => document.getElementById(id);
-
-function escapeHTML(value){
- return String(value ?? "").replace(/[&<>"']/g,c=>({
-  "&":"&amp;","<":"&lt;",">":"&gt;",
-  '"':"&quot;","'":"&#39;"
- })[c]);
+function escapeHTML(v){
+return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
 
-function notify(message,type="good"){
- const box=$("message");
- box.textContent=message;
- box.className=type;
- box.style.display="block";
- window.scrollTo({top:0,behavior:"smooth"});
+function notify(m,t="good"){
+const b=$("message");b.textContent=m;b.className=t;b.style.display="block";
+window.scrollTo({top:0,behavior:"smooth"});
+}
+function clearNotify(){$("message").style.display="none";}
+
+function showLogin(m=""){
+$("login").classList.remove("hidden");
+$("dashboard").classList.add("hidden");
+$("editor").classList.add("hidden");
+$("loginMessage").textContent=m;
 }
 
-function clearNotify(){
- $("message").style.display="none";
-}
-
-function showLogin(message=""){
- $("login").classList.remove("hidden");
- $("dashboard").classList.add("hidden");
- $("editor").classList.add("hidden");
- $("loginMessage").textContent=message;
-}
-
-function showDashboard(user){
- $("login").classList.add("hidden");
- $("dashboard").classList.remove("hidden");
- $("welcome").textContent="Logged in: "+(user.email || "Admin");
+function showDashboard(u){
+$("login").classList.add("hidden");
+$("dashboard").classList.remove("hidden");
+$("welcome").textContent="Logged in: "+(u.email||"Admin");
 }
 
 async function checkOwner(){
- const {data:{user},error:userError}=await client.auth.getUser();
+const {data:{user},error:userError}=await client.auth.getUser();
+if(userError||!user){showLogin();return false;}
 
- if(userError || !user){
-  showLogin();
-  return false;
- }
+const {data,error}=await client.from("admin_users")
+.select("role,is_active").eq("user_id",user.id).maybeSingle();
 
- const {data,error}=await client
-  .from("admin_users")
-  .select("role,is_active")
-  .eq("user_id",user.id)
-  .maybeSingle();
-
- if(error || !data || !data.is_active ||
-    !["owner","admin"].includes(data.role)){
-  await client.auth.signOut();
-  showLogin("Access denied. Admin permission required.");
-  return false;
- }
-
- showDashboard(user);
- await loadStats();
- return true;
+if(error||!data||!data.is_active||!["owner","admin"].includes(data.role)){
+await client.auth.signOut();
+showLogin("Access denied. Admin permission required.");
+return false;
+}
+showDashboard(user);
+await loadStats();
+return true;
 }
 
 async function login(){
- clearNotify();
- const email=$("email").value.trim();
- const password=$("password").value;
+clearNotify();
+const email=$("email").value.trim(),password=$("password").value;
+if(!email||!password){$("loginMessage").textContent="Email aur password enter karein.";return;}
+$("loginBtn").disabled=true;
+$("loginMessage").textContent="Signing in...";
 
- if(!email || !password){
-  $("loginMessage").textContent="Email aur password enter karein.";
-  return;
- }
-
- $("loginBtn").disabled=true;
- $("loginMessage").textContent="Signing in...";
-
- try{
-  const {error}=await client.auth.signInWithPassword({email,password});
-  if(error) throw error;
-
-  const ok=await checkOwner();
-  if(!ok) return;
-
-  notify("Login successful.");
- }catch(error){
-  $("loginMessage").textContent=error.message || "Login failed.";
- }finally{
-  $("loginBtn").disabled=false;
- }
+try{
+const {error}=await client.auth.signInWithPassword({email,password});
+if(error)throw error;
+const ok=await checkOwner();
+if(ok)notify("Login successful.");
+}catch(e){
+$("loginMessage").textContent=e.message||"Login failed.";
+}finally{$("loginBtn").disabled=false;}
 }
 
 async function logout(){
- await client.auth.signOut();
- showLogin("You have been logged out.");
- notify("Logged out successfully.");
+await client.auth.signOut();
+showLogin("You have been logged out.");
+notify("Logged out successfully.");
 }
 
-async function getCount(table){
- const {count,error}=await client
-  .from(table)
-  .select("*",{count:"exact",head:true});
-
- if(error) return "Error";
- return count ?? 0;
+async function getCount(t){
+const {count,error}=await client.from(t).select("*",{count:"exact",head:true});
+return error?"Error":(count??0);
 }
 
 async function loadStats(){
- const tables=[
-  ["sources","countSources"],
-  ["import_queue","countQueue"],
-  ["videos","countVideos"],
-  ["categories","countCategories"],
-  ["import_jobs","countJobs"],
-  ["import_activity","countActivity"]
- ];
-
- await Promise.all(tables.map(async ([table,target])=>{
-  $(target).textContent=await getCount(table);
- }));
+const pairs=[
+["sources","countSources"],["import_queue","countQueue"],
+["videos","countVideos"],["categories","countCategories"],
+["import_jobs","countJobs"],["import_activity","countActivity"]
+];
+await Promise.all(pairs.map(async([t,id])=>$(id).textContent=await getCount(t)));
 }
 
-async function loadTable(table){
- if(!allowedTables.includes(table)) return;
+async function loadTable(t){
+if(!allowedTables.includes(t))return;
+clearNotify();currentTable=t;selectedIds.clear();
+$("sectionTitle").textContent=t.replaceAll("_"," ").toUpperCase();
+$("results").textContent="Loading records...";
+$("recordInfo").textContent="";
+$("editor").classList.add("hidden");
+$("bulkbar").classList.toggle("hidden",t!=="import_queue");
+$("selectAll").checked=false;
 
- clearNotify();
- currentTable=table;
- $("sectionTitle").textContent=table.replaceAll("_"," ").toUpperCase();
- $("results").textContent="Loading records...";
- $("recordInfo").textContent="";
- $("editor").classList.add("hidden");
+const {data,error}=await client.from(t).select("*").limit(100);
+if(error){$("results").textContent="Error: "+error.message;return;}
+currentRows=data||[];
+currentRows.sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||"")));
+renderRows();
+}
 
- let result=await client.from(table).select("*").limit(100);
-
- if(result.error){
-  $("results").textContent="Error: "+result.error.message;
-  return;
- }
-
- currentRows=result.data || [];
-
- // Sort locally where created_at is available.
- currentRows.sort((a,b)=>
-  String(b.created_at || "").localeCompare(String(a.created_at || ""))
- );
-
- renderRows();
+function visibleRows(){
+const q=$("searchInput").value.trim().toLowerCase();
+const f=$("statusFilter").value.toLowerCase();
+return currentRows.filter(r=>
+(!q||JSON.stringify(r).toLowerCase().includes(q))&&
+(!f||String(r.status||"").toLowerCase()===f)
+);
 }
 
 function renderRows(){
- const query=$("searchInput").value.trim().toLowerCase();
- const filter=$("statusFilter").value.toLowerCase();
+const rows=visibleRows();
+$("recordInfo").textContent=rows.length+" records shown · "+currentRows.length+" loaded";
+$("bulkbar").classList.toggle("hidden",currentTable!=="import_queue");
 
- const rows=currentRows.filter(row=>{
-  const text=JSON.stringify(row).toLowerCase();
-  const status=String(row.status || "").toLowerCase();
-  return (!query || text.includes(query)) &&
-         (!filter || status===filter);
- });
-
- $("recordInfo").textContent=
-  rows.length+" records shown · "+currentRows.length+" loaded";
-
- if(!rows.length){
-  $("results").innerHTML='<p class="muted">No matching records found.</p>';
-  return;
- }
-
- $("results").innerHTML=rows.map(row=>{
-  const originalIndex=currentRows.indexOf(row);
-  const heading=row.title || row.name || row.event_type ||
-                row.source_url || row.id || "Record";
-  const status=row.status || "No status";
-
-  return `
-   <div class="item">
-    <b>${escapeHTML(heading)}</b>
-    <p><small>ID: ${escapeHTML(row.id ?? "N/A")}</small></p>
-    <span class="pill">${escapeHTML(status)}</span>
-    <pre>${escapeHTML(JSON.stringify(row,null,2))}</pre>
-    <div class="row">
-     <button class="smallbtn" data-action="edit" data-index="${originalIndex}">EDIT</button>
-     ${tableActionButtons(row,originalIndex)}
-     <button class="smallbtn danger" data-action="delete" data-index="${originalIndex}">DELETE</button>
-    </div>
-   </div>`;
- }).join("");
+if(!rows.length){
+$("results").innerHTML='<p class="muted">No matching records found.</p>';
+updateSelection();return;
 }
 
-function tableActionButtons(row,index){
- if(currentTable==="import_queue" && row.status==="pending"){
-  return `
-   <button class="smallbtn success" data-action="approve" data-index="${index}">APPROVE</button>
-   <button class="smallbtn danger" data-action="reject" data-index="${index}">REJECT</button>`;
- }
- return "";
+$("results").innerHTML=rows.map(r=>{
+const i=currentRows.indexOf(r);
+const head=r.title||r.name||r.event_type||r.source_url||r.id||"Record";
+const canSelect=currentTable==="import_queue";
+
+return `<div class="item"><div class="itemhead">
+${canSelect?`<input class="check rowcheck" type="checkbox" data-id="${escapeHTML(r.id)}" ${selectedIds.has(String(r.id))?"checked":""}>`:""}
+<div class="itembody">
+<b>${escapeHTML(head)}</b>
+<p><small>ID: ${escapeHTML(r.id??"N/A")}</small></p>
+<span class="pill">${escapeHTML(r.status||"No status")}</span>
+<pre>${escapeHTML(JSON.stringify(r,null,2))}</pre>
+<div class="row">
+<button class="smallbtn" data-action="edit" data-index="${i}">EDIT</button>
+${queueButtons(r,i)}
+<button class="smallbtn danger" data-action="delete" data-index="${i}">DELETE</button>
+</div></div></div></div>`;
+}).join("");
+
+$("results").querySelectorAll(".rowcheck").forEach(cb=>{
+cb.addEventListener("change",()=>{
+const id=String(cb.dataset.id);
+cb.checked?selectedIds.add(id):selectedIds.delete(id);
+updateSelection();
+});
+});
+updateSelection();
+}
+
+function queueButtons(r,i){
+if(currentTable==="import_queue"&&r.status==="pending")
+return `<button class="smallbtn success" data-action="review" data-index="${i}">MARK REVIEWED</button>
+<button class="smallbtn danger" data-action="reject" data-index="${i}">REJECT</button>`;
+return "";
+}
+
+function updateSelection(){
+const eligible=visibleRows().filter(r=>currentTable==="import_queue");
+const n=eligible.filter(r=>selectedIds.has(String(r.id))).length;
+$("selectedCount").textContent=n+" selected";
+$("selectAll").checked=eligible.length>0&&n===eligible.length;
+$("selectAll").indeterminate=n>0&&n<eligible.length;
+$("bulkPublish").disabled=$("bulkReject").disabled=$("bulkPending").disabled=$("bulkDelete").disabled=!n;
 }
 
 function openEditor(mode,row=null){
- editorMode=mode;
- editingRow=row;
-
- $("editorTitle").textContent=
-  mode==="add" ? "Add New "+currentTable :
-  "Edit "+currentTable+" Record";
-
- $("jsonEditor").value=JSON.stringify(row || {},null,2);
- $("editor").classList.remove("hidden");
- $("editor").scrollIntoView({behavior:"smooth"});
+editorMode=mode;editingRow=row;
+$("editorTitle").textContent=mode==="add"?"Add New "+currentTable:"Edit "+currentTable+" Record";
+$("jsonEditor").value=JSON.stringify(row||{},null,2);
+$("editor").classList.remove("hidden");
+$("editor").scrollIntoView({behavior:"smooth"});
 }
 
 async function saveRecord(){
- let value;
+let v;
+try{v=JSON.parse($("jsonEditor").value);}
+catch(e){notify("Invalid JSON: "+e.message,"bad");return;}
+if(!v||Array.isArray(v)||typeof v!=="object"){notify("JSON object required.","bad");return;}
+$("saveBtn").disabled=true;
 
- try{
-  value=JSON.parse($("jsonEditor").value);
- }catch(error){
-  notify("Invalid JSON: "+error.message,"bad");
-  return;
- }
-
- if(!value || Array.isArray(value) || typeof value!=="object"){
-  notify("JSON object required.","bad");
-  return;
- }
-
- $("saveBtn").disabled=true;
-
- try{
-  if(editorMode==="add"){
-   delete value.id;
-   const {error}=await client.from(currentTable).insert(value);
-   if(error) throw error;
-   notify("Record added successfully.");
-  }else{
-   if(!editingRow || editingRow.id===undefined){
-    throw new Error("Record ID missing. Cannot update this record.");
-   }
-
-   if(String(value.id)!==String(editingRow.id)){
-    throw new Error("ID change allowed nahi hai.");
-   }
-
-   const {id,...updates}=value;
-   const {data,error}=await client
-    .from(currentTable)
-    .update(updates)
-    .eq("id",editingRow.id)
-    .select("id");
-
-   if(error) throw error;
-   if(!data || !data.length) throw new Error("No record updated. Check permissions.");
-   notify("Record updated successfully.");
-  }
-
-  $("editor").classList.add("hidden");
-  await loadTable(currentTable);
-  await loadStats();
-
- }catch(error){
-  notify(error.message || "Save failed.","bad");
- }finally{
-  $("saveBtn").disabled=false;
- }
+try{
+if(editorMode==="add"){
+delete v.id;
+const {error}=await client.from(currentTable).insert(v);
+if(error)throw error;
+notify("Record added successfully.");
+}else{
+if(!editingRow||editingRow.id===undefined)throw new Error("Record ID missing.");
+if(String(v.id)!==String(editingRow.id))throw new Error("ID change allowed nahi hai.");
+const {id,...updates}=v;
+const {data,error}=await client.from(currentTable).update(updates).eq("id",editingRow.id).select("id");
+if(error)throw error;
+if(!data?.length)throw new Error("No record updated. Check permissions.");
+notify("Record updated successfully.");
+}
+$("editor").classList.add("hidden");
+await loadTable(currentTable);await loadStats();
+}catch(e){notify(e.message||"Save failed.","bad");}
+finally{$("saveBtn").disabled=false;}
 }
 
-async function deleteRecord(index){
- const row=currentRows[index];
- if(!row || row.id===undefined) return;
-
- if(!confirm("Is record ko permanently delete karna hai?")) return;
-
- const {data,error}=await client
-  .from(currentTable)
-  .delete()
-  .eq("id",row.id)
-  .select("id");
-
- if(error){
-  notify("Delete failed: "+error.message,"bad");
-  return;
- }
-
- if(!data || !data.length){
-  notify("Delete nahi hua. Database permissions check karein.","bad");
-  return;
- }
-
- notify("Record deleted.");
- await loadTable(currentTable);
- await loadStats();
+async function deleteRecord(i){
+const r=currentRows[i];if(!r||r.id===undefined)return;
+if(!confirm("Is record ko permanently delete karna hai?"))return;
+const {data,error}=await client.from(currentTable).delete().eq("id",r.id).select("id");
+if(error){notify("Delete failed: "+error.message,"bad");return;}
+if(!data?.length){notify("Delete nahi hua. Database permissions check karein.","bad");return;}
+notify("Record deleted.");await loadTable(currentTable);await loadStats();
 }
 
-async function queueAction(index,status){
- const row=currentRows[index];
- if(!row || row.id===undefined) return;
-
- const action=status==="approved"?"approve":"reject";
- if(!confirm("Is item ko "+action+" karna hai?")) return;
-
- const updates={status};
-
- if(status==="approved") updates.reviewed_at=new Date().toISOString();
- if(status==="rejected") updates.reviewed_at=new Date().toISOString();
-
- const {data,error}=await client
-  .from("import_queue")
-  .update(updates)
-  .eq("id",row.id)
-  .eq("status","pending")
-  .select("id");
-
- if(error){
-  notify("Queue update failed: "+error.message,"bad");
-  return;
- }
-
- if(!data || !data.length){
-  notify("Item update nahi hua. Ho sakta hai status pehle hi change ho chuka ho.","bad");
-  return;
- }
-
- notify("Queue item "+status+".");
- await loadTable("import_queue");
- await loadStats();
+async function queueAction(i,status){
+const r=currentRows[i];if(!r?.id)return;
+const label=status==="approved"?"mark as reviewed":"reject";
+if(!confirm("Is item ko "+label+" karna hai?"))return;
+const updates={status,reviewed_at:new Date().toISOString()};
+const {data,error}=await client.from("import_queue").update(updates)
+.eq("id",r.id).eq("status","pending").select("id");
+if(error){notify("Queue update failed: "+error.message,"bad");return;}
+if(!data?.length){notify("Item update nahi hua; status pehle change ho sakta hai.","bad");return;}
+notify(status==="approved"?"Marked reviewed. This does not publish the item.":"Queue item rejected.");
+await loadTable("import_queue");await loadStats();
 }
 
-$("results").addEventListener("click",async event=>{
- const button=event.target.closest("button[data-action]");
- if(!button) return;
+async function syncQueueItemsToVideos(items){
+const {data:sampleRows}=await client.from("videos").select("*").limit(1);
+const knownCols=sampleRows&&sampleRows.length?Object.keys(sampleRows[0]):null;
+const skipCols=new Set(["id","created_at","updated_at","reviewed_at","published_at"]);
+const now=new Date().toISOString();
+let synced=0;
 
- const index=Number(button.dataset.index);
- const action=button.dataset.action;
+for(const item of items){
+const payload={};
+for(const [k,v] of Object.entries(item)){
+if(skipCols.has(k)||v===undefined)continue;
+if(!knownCols||knownCols.includes(k))payload[k]=v;
+}
+if(!knownCols||knownCols.includes("status"))payload.status="published";
+if(knownCols&&knownCols.includes("published_at"))payload.published_at=now;
+if(knownCols&&knownCols.includes("queue_id")&&!payload.queue_id)payload.queue_id=item.id;
+if(knownCols&&knownCols.includes("video_url")&&!payload.video_url&&item.source_url)payload.video_url=item.source_url;
 
- if(action==="edit") openEditor("edit",currentRows[index]);
- if(action==="delete") await deleteRecord(index);
- if(action==="approve") await queueAction(index,"approved");
- if(action==="reject") await queueAction(index,"rejected");
+const matchCol=payload.video_url?"video_url":(payload.source_url?"source_url":null);
+if(matchCol){
+const {data:existing}=await client.from("videos").select("id").eq(matchCol,payload[matchCol]).limit(1);
+if(existing&&existing.length){
+const {error}=await client.from("videos").update(payload).eq("id",existing[0].id);
+if(error)throw error;
+synced++;
+continue;
+}
+}
+const {error}=await client.from("videos").insert(payload);
+if(error)throw error;
+synced++;
+}
+return synced;
+}
+
+async function bulkAction(action){
+const ids=[...selectedIds];if(!ids.length)return;
+const labels={
+publish:"publish & sync to videos",
+reject:"reject",
+pending:"set to pending",
+delete:"permanently delete"
+};
+const word=labels[action]||action;
+if(!confirm(ids.length+" selected records ko "+word+" karna hai?"))return;
+$("bulkPublish").disabled=$("bulkReject").disabled=$("bulkPending").disabled=$("bulkDelete").disabled=true;
+
+try{
+let res;
+if(action==="publish"){
+const selectedItems=currentRows.filter(r=>selectedIds.has(String(r.id)));
+const syncedCount=await syncQueueItemsToVideos(selectedItems);
+res=await client.from("import_queue").update({
+status:"published",reviewed_at:new Date().toISOString()
+}).in("id",ids).select("id");
+if(res.error)throw res.error;
+selectedIds.clear();
+notify((res.data?.length||0)+" records published & "+syncedCount+" synced to videos.");
+await loadTable("import_queue");await loadStats();
+return;
+}else if(action==="reject"){
+res=await client.from("import_queue").update({
+status:"rejected",reviewed_at:new Date().toISOString()
+}).in("id",ids).select("id");
+}else if(action==="pending"){
+res=await client.from("import_queue").update({
+status:"pending",reviewed_at:new Date().toISOString()
+}).in("id",ids).select("id");
+}else{
+res=await client.from("import_queue").delete().in("id",ids).select("id");
+}
+if(res.error)throw res.error;
+selectedIds.clear();
+const doneLabels={
+reject:"rejected",
+pending:"set to pending",
+delete:"deleted"
+};
+notify((res.data?.length||0)+" records "+(doneLabels[action]||action)+".");
+await loadTable("import_queue");await loadStats();
+}catch(e){notify("Bulk action failed: "+e.message,"bad");}
+finally{updateSelection();}
+}
+
+$("results").addEventListener("click",async e=>{
+const b=e.target.closest("button[data-action]");if(!b)return;
+const i=Number(b.dataset.index),a=b.dataset.action;
+if(a==="edit")openEditor("edit",currentRows[i]);
+if(a==="delete")await deleteRecord(i);
+if(a==="review")await queueAction(i,"approved");
+if(a==="reject")await queueAction(i,"rejected");
 });
 
+$("selectAll").addEventListener("change",()=>{
+visibleRows().filter(r=>currentTable==="import_queue")
+.forEach(r=>$("selectAll").checked?selectedIds.add(String(r.id)):selectedIds.delete(String(r.id)));
+renderRows();
+});
+
+$("bulkPublish").addEventListener("click",()=>bulkAction("publish"));
+$("bulkReject").addEventListener("click",()=>bulkAction("reject"));
+$("bulkPending").addEventListener("click",()=>bulkAction("pending"));
+$("bulkDelete").addEventListener("click",()=>bulkAction("delete"));
+$("clearSelection").addEventListener("click",()=>{selectedIds.clear();renderRows();});
 $("loginBtn").addEventListener("click",login);
 $("logoutBtn").addEventListener("click",logout);
 $("refreshBtn").addEventListener("click",async()=>{
- await loadStats();
- if(currentTable) await loadTable(currentTable);
- notify("Dashboard refreshed.");
+await loadStats();if(currentTable)await loadTable(currentTable);notify("Dashboard refreshed.");
 });
-
-document.querySelectorAll("[data-table]").forEach(button=>{
- button.addEventListener("click",()=>loadTable(button.dataset.table));
-});
-
+document.querySelectorAll("[data-table]").forEach(b=>b.addEventListener("click",()=>loadTable(b.dataset.table)));
 $("addBtn").addEventListener("click",()=>{
- if(!currentTable){
-  notify("Pehle koi management section select karein.","bad");
-  return;
- }
- openEditor("add",{});
+if(!currentTable){notify("Pehle section select karein.","bad");return;}
+openEditor("add",{});
 });
-
 $("saveBtn").addEventListener("click",saveRecord);
-$("cancelBtn").addEventListener("click",()=>{
- $("editor").classList.add("hidden");
-});
-
+$("cancelBtn").addEventListener("click",()=>$("editor").classList.add("hidden"));
 $("searchInput").addEventListener("input",renderRows);
 $("statusFilter").addEventListener("change",renderRows);
-
-client.auth.onAuthStateChange((event,session)=>{
- if(event==="SIGNED_OUT") showLogin();
-});
-
+client.auth.onAuthStateChange(e=>{if(e==="SIGNED_OUT")showLogin();});
 checkOwner();
 </script>
 </body>
