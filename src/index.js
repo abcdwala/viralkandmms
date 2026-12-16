@@ -887,6 +887,50 @@ export default {
     if (request.method === "GET" && url.pathname === "/health") {
       return Response.json({ status: "healthy", version: "5.0" });
     }
+    
+    // PUBLIC VERIFIED VIDEOS API
+    if (request.method === "GET" && url.pathname === "/api/videos") {
+      const page = Math.min(
+        Math.max(Number(url.searchParams.get("page") || 0), 0),
+        100
+      );
+
+      const limit = 12;
+      const from = page * limit;
+      const to = from + limit - 1;
+
+      const apiURL = new URL(
+        `${env.SUPABASE_URL}/rest/v1/videos`
+      );
+
+      apiURL.searchParams.set(
+        "select",
+        "id,title,description,thumbnail_url,embed_url,category_id,created_at"
+      );
+      apiURL.searchParams.set("status", "eq.published");
+      apiURL.searchParams.set("age_verified", "eq.true");
+      apiURL.searchParams.set("consent_verified", "eq.true");
+      apiURL.searchParams.set("rights_verified", "eq.true");
+      apiURL.searchParams.set("order", "created_at.desc");
+      apiURL.searchParams.set("limit", String(limit));
+      apiURL.searchParams.set("offset", String(from));
+
+      const result = await fetch(apiURL, {
+        headers: {
+          apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+          Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`
+        }
+      });
+
+      return new Response(await result.text(), {
+        status: result.status,
+        headers: {
+          "Content-Type": "application/json",
+          "Cache-Control": "public, max-age=30"
+        }
+      });
+    }
+    
      // PUBLIC STATIC ASSETS
 if (request.method === "GET" && env.ASSETS) {
   return env.ASSETS.fetch(request);
