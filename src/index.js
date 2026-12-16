@@ -204,7 +204,7 @@ async function fetchText(url) {
       "User-Agent": "Viralkandmms-Authorized-Metadata-Importer/5.0",
       "Accept": "application/xml,text/xml,text/html;q=0.9,*/*;q=0.5"
     },
-    redirect: "error",
+    redirect: "follow",
     signal: AbortSignal.timeout(15000)
   });
 
