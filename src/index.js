@@ -2,24 +2,18 @@
 const TG = "https://api.telegram.org";
 
 async function telegram(env, method, data) {
-  const response = await fetch(
-    `${TG}/bot${env.TELEGRAM_BOT_TOKEN}/${method}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data)
-    }
-  );
-
-  const result = await response.json();
-  if (!result.ok) throw new Error(result.description || "Telegram API error");
-  return result;
+  const r = await fetch(`${TG}/bot${env.TELEGRAM_BOT_TOKEN}/${method}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data)
+  });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.description || "Telegram API error");
+  return j;
 }
 
-async function database(env, path, options = {}) {
-  const base = env.SUPABASE_URL.replace(/\/+$/, "");
-
-  return fetch(`${base}/rest/v1/${path}`, {
+async function db(env, path, options = {}) {
+  return fetch(`${env.SUPABASE_URL.replace(/\/+$/, "")}/rest/v1/${path}`, {
     ...options,
     headers: {
       apikey: env.SUPABASE_SERVICE_ROLE_KEY,
@@ -30,7 +24,7 @@ async function database(env, path, options = {}) {
   });
 }
 
-async function message(env, chat, text, keyboard) {
+async function msg(env, chat, text, keyboard) {
   return telegram(env, "sendMessage", {
     chat_id: chat,
     text: String(text).slice(0, 4000),
@@ -54,28 +48,54 @@ const menu = [
   ],
   [
     { text: "🛡️ Verification Queue", callback_data: "queue" },
-    { text: "❓ Help", callback_data: "help" }
-  ]
+    { text: "📜 Activity", callback_data: "activity" }
+  ],
+  [{ text: "❓ Help", callback_data: "help" }]
 ];
 
 async function dashboard(env, chat) {
-  return message(
-    env,
-    chat,
+  return msg(env, chat,
     "👑 VIRALKANDMMS OWNER PANEL\n\nWelcome! Select a feature:",
     menu
   );
 }
 
-// DATABASE ERROR HELPER
-
-async function databaseError(env, chat, title, response) {
+async function dbError(env, chat, title, response) {
   const details = await response.text();
+  return msg(env, chat,
+    `❌ DATABASE ERROR\n\nFeature: ${title}\nHTTP: ${response.status}\n\n${details.slice(0, 1400)}`
+  );
+}
 
-  return message(
-    env,
-    chat,
-    `❌ DATABASE ERROR\n\nFeature: ${title}\nHTTP: ${response.status}\n\n${details.slice(0, 1800)}`
+// ACTIVITY LOG
+
+async function logActivity(env, sourceId, type, text) {
+  return db(env, "import_activity", {
+    method: "POST",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({
+      source_id: sourceId || null,
+      event_type: type,
+      message: text
+    })
+  });
+}
+
+async function showActivity(env, chat) {
+  const r = await db(env,
+    "import_activity?select=id,event_type,message,created_at&order=created_at.desc&limit=15"
+  );
+
+  if (!r.ok) return dbError(env, chat, "Activity", r);
+
+  const rows = await r.json();
+  if (!rows.length) return msg(env, chat, "📭 No activity found.");
+
+  return msg(env, chat,
+    "📜 RECENT ACTIVITY\n\n" +
+    rows.map(x =>
+      `#${x.id} | ${x.event_type}\n${x.message || ""}\n${x.created_at || ""}`
+    ).join("\n\n")
   );
 }
 
@@ -83,11 +103,10 @@ async function databaseError(env, chat, title, response) {
 
 async function addSource(env, chat, raw) {
   let url;
-
   try {
     url = new URL(raw);
   } catch {
-    return message(env, chat, "❌ Invalid sitemap URL.");
+    return msg(env, chat, "❌ Invalid sitemap URL.");
   }
 
   if (
@@ -95,10 +114,10 @@ async function addSource(env, chat, raw) {
     url.hostname === "viralmms.com" ||
     url.hostname.endsWith(".viralmms.com")
   ) {
-    return message(env, chat, "⛔ Only eligible authorized HTTPS sources can be added.");
+    return msg(env, chat, "⛔ This source is not eligible.");
   }
 
-  const result = await database(env, "sources", {
+  const r = await db(env, "sources", {
     method: "POST",
     headers: { Prefer: "return=minimal" },
     body: JSON.stringify({
@@ -110,14 +129,12 @@ async function addSource(env, chat, raw) {
     })
   });
 
-  if (!result.ok) {
-    return databaseError(env, chat, "Add Source", result);
-  }
+  if (!r.ok) return dbError(env, chat, "Add Source", r);
 
-  return message(
-    env,
-    chat,
-    "✅ SOURCE SAVED\n\nStatus: Pending verification\nImport: Disabled until approved."
+  await logActivity(env, null, "source_added", url.href);
+
+  return msg(env, chat,
+    "✅ SOURCE SAVED\n\nStatus: Pending verification\nImport: Disabled"
   );
 }
 
@@ -135,7 +152,7 @@ function decodeXML(value = "") {
 }
 
 function cleanText(value = "") {
-  return decodeXML(String(value))
+  return decodeXML(value)
     .replace(/<[^>]*>/g, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -143,93 +160,79 @@ function cleanText(value = "") {
 
 function getMeta(html, key) {
   const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
   const patterns = [
     new RegExp(`<meta[^>]+(?:property|name)=["']${escaped}["'][^>]+content=["']([^"']*)["']`, "i"),
     new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]+(?:property|name)=["']${escaped}["']`, "i")
   ];
 
-  for (const pattern of patterns) {
-    const match = html.match(pattern);
-    if (match) return cleanText(match[1]);
+  for (const p of patterns) {
+    const m = html.match(p);
+    if (m) return cleanText(m[1]);
   }
-
   return "";
 }
 
 function getTitle(html) {
-  return (
-    getMeta(html, "og:title") ||
+  return getMeta(html, "og:title") ||
     getMeta(html, "twitter:title") ||
-    cleanText((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || "")
-  );
+    cleanText((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || "");
 }
 
 function getDescription(html) {
-  return (
-    getMeta(html, "og:description") ||
+  return getMeta(html, "og:description") ||
     getMeta(html, "description") ||
-    getMeta(html, "twitter:description")
-  );
+    getMeta(html, "twitter:description");
 }
 
 function getThumbnail(html) {
   return getMeta(html, "og:image") || getMeta(html, "twitter:image");
 }
 
-// SAVE IMPORT JOB
+// IMPORT JOB
 
-async function saveJob(env, sourceId, sitemapURL, status, discovered, imported, errorMessage = null) {
-  return database(env, "import_jobs", {
+async function saveJob(env, sourceId, sitemap, status, discovered, imported, error = null) {
+  return db(env, "import_jobs", {
     method: "POST",
     headers: { Prefer: "return=minimal" },
     body: JSON.stringify({
       source_id: sourceId,
-      sitemap_url: sitemapURL,
+      sitemap_url: sitemap,
       status,
       discovered_count: discovered,
       imported_count: imported,
-      error_message: errorMessage
+      error_message: error
     })
   });
 }
 
-// SITEMAP SCAN
+// AUTHORIZED METADATA SCAN
 
 async function scanSitemap(env, chat, sitemapURL) {
   let sitemap;
-
   try {
     sitemap = new URL(sitemapURL);
   } catch {
-    return message(env, chat, "❌ Invalid sitemap URL.");
+    return msg(env, chat, "❌ Invalid sitemap URL.");
   }
 
   if (sitemap.protocol !== "https:") {
-    return message(env, chat, "❌ HTTPS required.");
+    return msg(env, chat, "❌ HTTPS required.");
   }
 
-  const sourceResponse = await database(
-    env,
-    `sources?select=id,name,sitemap_url,website_url,is_active,rights_verified&sitemap_url=eq.${encodeURIComponent(sitemap.href)}&limit=1`
+  const sr = await db(env,
+    `sources?select=id,name,website_url,is_active,rights_verified,sitemap_url&sitemap_url=eq.${encodeURIComponent(sitemap.href)}&limit=1`
   );
 
-  if (!sourceResponse.ok) {
-    return databaseError(env, chat, "Source verification", sourceResponse);
-  }
+  if (!sr.ok) return dbError(env, chat, "Source verification", sr);
 
-  const sources = await sourceResponse.json();
+  const sources = await sr.json();
   const source = sources[0];
 
-  if (!source) {
-    return message(env, chat, "❌ Source not found. Use /add first.");
-  }
+  if (!source) return msg(env, chat, "❌ Source not found. Use /add first.");
 
   if (!source.is_active || !source.rights_verified) {
-    return message(
-      env,
-      chat,
-      "⛔ Source not approved.\nVerify ownership, adult status, consent and distribution rights first."
+    return msg(env, chat,
+      "⛔ Source not approved.\nVerify ownership and distribution rights first."
     );
   }
 
@@ -237,10 +240,10 @@ async function scanSitemap(env, chat, sitemapURL) {
   let imported = 0;
 
   try {
-    const sourceHost = new URL(source.website_url).hostname.toLowerCase();
+    const host = new URL(source.website_url).hostname.toLowerCase();
 
-    if (sitemap.hostname.toLowerCase() !== sourceHost) {
-      throw new Error("Sitemap must belong to the approved source domain.");
+    if (sitemap.hostname.toLowerCase() !== host) {
+      throw new Error("Sitemap must belong to the approved source.");
     }
 
     const response = await fetch(sitemap.href, {
@@ -253,7 +256,7 @@ async function scanSitemap(env, chat, sitemapURL) {
     const xml = await response.text();
 
     if (/<sitemapindex[\s>]/i.test(xml)) {
-      throw new Error("Submit an approved child sitemap, not a sitemap index.");
+      throw new Error("Submit an approved child sitemap.");
     }
 
     const pages = [...xml.matchAll(/<loc>\s*([\s\S]*?)\s*<\/loc>/gi)]
@@ -263,57 +266,50 @@ async function scanSitemap(env, chat, sitemapURL) {
 
     discovered = pages.length;
 
-    for (const rawURL of pages) {
+    for (const raw of pages) {
       let page;
-
       try {
-        page = new URL(rawURL);
+        page = new URL(raw);
       } catch {
         continue;
       }
 
       if (
         page.protocol !== "https:" ||
-        page.hostname.toLowerCase() !== sourceHost
+        page.hostname.toLowerCase() !== host
       ) continue;
 
-      const duplicate = await database(
-        env,
-        `videos?select=id&source_url=eq.${encodeURIComponent(page.href)}&limit=1`
+      const duplicate = await db(env,
+        `import_queue?select=id&source_url=eq.${encodeURIComponent(page.href)}&limit=1`
       );
 
       if (!duplicate.ok) continue;
       if ((await duplicate.json()).length) continue;
 
       try {
-        const pageResponse = await fetch(page.href, {
+        const pr = await fetch(page.href, {
           headers: { "User-Agent": "Viralkandmms-Authorized-Importer/1.0" },
           redirect: "error"
         });
 
-        if (!pageResponse.ok) continue;
+        if (!pr.ok) continue;
+        if (!(pr.headers.get("content-type") || "").includes("text/html")) continue;
 
-        const contentType = pageResponse.headers.get("content-type") || "";
-        if (!contentType.includes("text/html")) continue;
-
-        const html = await pageResponse.text();
+        const html = await pr.text();
         const title = getTitle(html);
-
         if (!title) continue;
 
-        const saved = await database(env, "videos", {
+        const saved = await db(env, "import_queue", {
           method: "POST",
           headers: { Prefer: "return=minimal" },
           body: JSON.stringify({
             source_id: source.id,
+            source_url: page.href,
             title: title.slice(0, 300),
             description: getDescription(html).slice(0, 3000),
-            source_url: page.href,
             thumbnail_url: getThumbnail(html) || null,
-            status: "pending",
-            age_verified: false,
-            consent_verified: false,
-            rights_verified: false
+            keywords: "",
+            status: "pending"
           })
         });
 
@@ -323,79 +319,151 @@ async function scanSitemap(env, chat, sitemapURL) {
       }
     }
 
-    const job = await saveJob(
-      env, source.id, sitemap.href, "completed",
-      discovered, imported
+    const jr = await saveJob(
+      env, source.id, sitemap.href, "completed", discovered, imported
     );
 
-    if (!job.ok) {
-      return databaseError(env, chat, "Saving import job", job);
-    }
+    if (!jr.ok) return dbError(env, chat, "Import job", jr);
 
-    return message(
-      env,
-      chat,
-      `✅ SCAN COMPLETED\n\nDiscovered: ${discovered}\nSaved pending: ${imported}\n\nPublishing: Disabled`
+    await logActivity(env, source.id, "scan_completed",
+      `Discovered ${discovered}; added ${imported} pending records.`
     );
 
-  } catch (error) {
-    await saveJob(
-      env, source.id, sitemap.href, "failed",
-      discovered, imported, String(error.message)
+    return msg(env, chat,
+      `✅ SCAN COMPLETED\n\nDiscovered: ${discovered}\nAdded to queue: ${imported}\n\nPublishing: Disabled`
     );
 
-    return message(env, chat, `❌ SCAN FAILED\n\n${error.message.slice(0, 1000)}`);
+  } catch (e) {
+    await saveJob(env, source.id, sitemap.href,
+      "failed", discovered, imported, String(e.message));
+
+    await logActivity(env, source.id, "scan_failed", String(e.message));
+
+    return msg(env, chat, `❌ SCAN FAILED\n\n${e.message.slice(0, 900)}`);
   }
 }
 
-// LIST FUNCTION
+// GENERAL LIST
 
 async function list(env, chat, table, fields, title) {
-  const result = await database(
-    env,
+  const r = await db(env,
     `${table}?select=${fields}&order=created_at.desc&limit=15`
   );
 
-  if (!result.ok) {
-    return databaseError(env, chat, title, result);
-  }
+  if (!r.ok) return dbError(env, chat, title, r);
 
-  const rows = await result.json();
+  const rows = await r.json();
+  if (!rows.length) return msg(env, chat, `📭 No ${title} found.`);
 
-  if (!rows.length) {
-    return message(env, chat, `📭 No ${title} found.`);
-  }
+  return msg(env, chat,
+    `${title}\n\n` + rows.map((x, i) =>
+      `${i + 1}. ${x.title || x.name || x.sitemap_url || x.id}\nID: ${x.id}\nStatus: ${x.status || (x.is_active ? "Active" : "Inactive")}`
+    ).join("\n\n")
+  );
+}
 
-  const output = rows.map((x, i) =>
-    `${i + 1}. ${x.title || x.name || x.sitemap_url || x.id}\nStatus: ${x.status || (x.is_active ? "Active" : "Inactive")}`
+// MODERATION QUEUE
+
+async function showQueue(env, chat) {
+  const r = await db(env,
+    "import_queue?select=id,title,source_url,status,created_at&status=eq.pending&order=created_at.asc&limit=15"
   );
 
-  return message(env, chat, `${title}\n\n${output.join("\n\n")}`);
+  if (!r.ok) return dbError(env, chat, "Queue", r);
+
+  const rows = await r.json();
+  if (!rows.length) return msg(env, chat, "✅ No pending entries.");
+
+  return msg(env, chat,
+    "🛡️ PENDING REVIEW\n\n" +
+    rows.map(x =>
+      `ID: ${x.id}\nTitle: ${x.title || "Untitled"}\nStatus: ${x.status}\nURL: ${x.source_url}`
+    ).join("\n\n") +
+    "\n\nUse /approve ID or /reject ID"
+  );
+}
+
+// APPROVE / REJECT
+
+async function reviewEntry(env, chat, action, args) {
+  const id = args[0];
+
+  if (!id || !/^\d+$/.test(id)) {
+    return msg(env, chat, `❌ Example: /${action} 12`);
+  }
+
+  const note = args.slice(1).join(" ").slice(0, 500);
+
+  const r = await db(env,
+    `import_queue?select=id,source_id,title,status&id=eq.${id}&limit=1`
+  );
+
+  if (!r.ok) return dbError(env, chat, "Find entry", r);
+
+  const rows = await r.json();
+  const entry = rows[0];
+
+  if (!entry) return msg(env, chat, "❌ Entry not found.");
+
+  if (entry.status !== "pending") {
+    return msg(env, chat, `⚠️ Entry status is already ${entry.status}.`);
+  }
+
+  const status = action === "approve" ? "approved" : "rejected";
+
+  const updated = await db(env,
+    `import_queue?id=eq.${id}&status=eq.pending`,
+    {
+      method: "PATCH",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({
+        status,
+        review_note: note || null,
+        reviewed_at: new Date().toISOString()
+      })
+    }
+  );
+
+  if (!updated.ok) return dbError(env, chat, "Review entry", updated);
+
+  const changed = await updated.json();
+  if (!changed.length) return msg(env, chat, "⚠️ Entry already reviewed.");
+
+  const log = await logActivity(env, entry.source_id,
+    `entry_${status}`, `Queue ID ${id}: ${entry.title || "Untitled"}. ${note}`
+  );
+
+  if (!log.ok) return dbError(env, chat, "Activity log", log);
+
+  return msg(env, chat,
+    `${status === "approved" ? "✅ APPROVED" : "❌ REJECTED"}\n\nID: ${id}\nTitle: ${entry.title || "Untitled"}\n\nPublic publishing: Not performed.`
+  );
 }
 
 // STATISTICS
 
 async function stats(env, chat) {
-  const tables = ["sources", "videos", "categories", "import_jobs"];
+  const tables = [
+    "sources", "videos", "categories",
+    "import_jobs", "import_queue", "import_activity"
+  ];
+
   let output = "📊 VIRALKANDMMS STATISTICS\n\n";
 
   for (const table of tables) {
-    const result = await database(
-      env,
-      `${table}?select=id&limit=1`,
+    const r = await db(env, `${table}?select=id&limit=1`,
       { headers: { Prefer: "count=exact" } }
     );
 
-    if (!result.ok) {
-      output += `${table}: Error ${result.status}\n`;
+    if (!r.ok) {
+      output += `${table}: Error ${r.status}\n`;
       continue;
     }
 
-    const count = result.headers.get("content-range")?.split("/")[1] || "0";
-    output += `${table}: ${count}\n`;
+    output += `${table}: ${r.headers.get("content-range")?.split("/")[1] || "0"}\n`;
   }
 
-  return message(env, chat, output);
+  return msg(env, chat, output);
 }
 
 // COMMAND HANDLER
@@ -410,86 +478,108 @@ async function command(env, chat, text) {
       return dashboard(env, chat);
 
     case "/add":
-      return value
-        ? addSource(env, chat, value)
-        : message(env, chat, "Send:\n/add https://your-authorized-domain.com/sitemap.xml");
+      return value ? addSource(env, chat, value) :
+        msg(env, chat, "Send:\n/add https://your-authorized-domain.com/sitemap.xml");
 
     case "/scan":
-      return value
-        ? scanSitemap(env, chat, value)
-        : message(env, chat, "Send:\n/scan https://your-approved-domain.com/sitemap.xml");
+      return value ? scanSitemap(env, chat, value) :
+        msg(env, chat, "Send:\n/scan https://your-approved-domain.com/sitemap.xml");
 
     case "/sources":
-      return list(env, chat, "sources", "id,name,sitemap_url,is_active,created_at", "🌐 SOURCES");
+      return list(env, chat, "sources",
+        "id,name,sitemap_url,is_active,created_at", "🌐 SOURCES");
 
     case "/videos":
-      return list(env, chat, "videos", "id,title,status,created_at", "🎬 VIDEOS");
+      return list(env, chat, "videos",
+        "id,title,status,created_at", "🎬 VIDEOS");
 
     case "/jobs":
-      return list(env, chat, "import_jobs", "id,sitemap_url,status,created_at", "🧾 IMPORT JOBS");
+      return list(env, chat, "import_jobs",
+        "id,sitemap_url,status,created_at", "🧾 IMPORT JOBS");
 
     case "/categories":
-      return list(env, chat, "categories", "id,name,slug,created_at", "📂 CATEGORIES");
+      return list(env, chat, "categories",
+        "id,name,slug,created_at", "📂 CATEGORIES");
+
+    case "/queue":
+      return showQueue(env, chat);
+
+    case "/approve":
+      return reviewEntry(env, chat, "approve", args);
+
+    case "/reject":
+      return reviewEntry(env, chat, "reject", args);
+
+    case "/activity":
+      return showActivity(env, chat);
 
     case "/stats":
       return stats(env, chat);
 
     case "/help":
-      return message(
-        env,
-        chat,
-        "🤖 VIRALKANDMMS COMMANDS\n\n" +
+      return msg(env, chat,
+        "🤖 VIRALKANDMMS V4.1\n\n" +
         "/start - Dashboard\n" +
         "/menu - Owner panel\n" +
-        "/add - Add authorized source\n" +
+        "/add - Add source\n" +
         "/scan - Scan approved sitemap\n" +
-        "/sources - View sources\n" +
-        "/videos - View videos\n" +
+        "/sources - Sources\n" +
+        "/videos - Videos\n" +
         "/jobs - Import jobs\n" +
         "/categories - Categories\n" +
+        "/queue - Pending review\n" +
+        "/approve ID - Approve entry\n" +
+        "/reject ID - Reject entry\n" +
+        "/activity - Activity logs\n" +
         "/stats - Analytics\n" +
         "/help - Help"
       );
 
     default:
-      return message(env, chat, "Unknown command. Use /help.");
+      return msg(env, chat, "Unknown command. Use /help.");
   }
 }
 
-// BUTTON HANDLER
+// CALLBACK HANDLER
 
 async function callback(env, query) {
   const chat = query.message.chat.id;
-  const action = query.data;
 
   await telegram(env, "answerCallbackQuery", {
     callback_query_id: query.id
   });
 
-  switch (action) {
+  switch (query.data) {
     case "add":
-      return message(env, chat, "Send /add followed by an authorized sitemap URL.");
+      return msg(env, chat, "Send /add followed by an authorized sitemap URL.");
 
     case "sources":
-      return list(env, chat, "sources", "id,name,sitemap_url,is_active,created_at", "🌐 SOURCES");
+      return list(env, chat, "sources",
+        "id,name,sitemap_url,is_active,created_at", "🌐 SOURCES");
 
     case "videos":
-      return list(env, chat, "videos", "id,title,status,created_at", "🎬 VIDEOS");
+      return list(env, chat, "videos",
+        "id,title,status,created_at", "🎬 VIDEOS");
+
+    case "jobs":
+      return list(env, chat, "import_jobs",
+        "id,sitemap_url,status,created_at", "🧾 IMPORT JOBS");
+
+    case "categories":
+      return list(env, chat, "categories",
+        "id,name,slug,created_at", "📂 CATEGORIES");
+
+    case "queue":
+      return showQueue(env, chat);
+
+    case "activity":
+      return showActivity(env, chat);
 
     case "stats":
       return stats(env, chat);
 
-    case "categories":
-      return list(env, chat, "categories", "id,name,slug,created_at", "📂 CATEGORIES");
-
-    case "jobs":
-      return list(env, chat, "import_jobs", "id,sitemap_url,status,created_at", "🧾 IMPORT JOBS");
-
-    case "queue":
-      return list(env, chat, "videos", "id,title,status,created_at", "🛡️ VERIFICATION QUEUE");
-
     case "help":
-      return message(env, chat, "Use /help to see available commands.");
+      return command(env, chat, "/help");
   }
 }
 
@@ -503,7 +593,7 @@ export default {
       return Response.json({
         status: "online",
         project: "Viralkandmms.in",
-        version: "3.1"
+        version: "4.1"
       });
     }
 
@@ -572,7 +662,6 @@ export default {
 
     } catch (error) {
       console.error("Webhook error:", error);
-
       return Response.json(
         { ok: false, error: "Webhook processing failed" },
         { status: 500 }
