@@ -67,8 +67,6 @@ async function dbError(env, chat, title, response) {
   );
 }
 
-// ACTIVITY LOG
-
 async function logActivity(env, sourceId, type, text) {
   return db(env, "import_activity", {
     method: "POST",
@@ -98,8 +96,6 @@ async function showActivity(env, chat) {
     ).join("\n\n")
   );
 }
-
-// ADD SOURCE
 
 async function addSource(env, chat, raw) {
   let url;
@@ -137,8 +133,6 @@ async function addSource(env, chat, raw) {
     "✅ SOURCE SAVED\n\nStatus: Pending verification\nImport: Disabled"
   );
 }
-
-// METADATA HELPERS
 
 function decodeXML(value = "") {
   return String(value)
@@ -188,8 +182,6 @@ function getThumbnail(html) {
   return getMeta(html, "og:image") || getMeta(html, "twitter:image");
 }
 
-// IMPORT JOB
-
 async function saveJob(env, sourceId, sitemap, status, discovered, imported, error = null) {
   return db(env, "import_jobs", {
     method: "POST",
@@ -204,8 +196,6 @@ async function saveJob(env, sourceId, sitemap, status, discovered, imported, err
     })
   });
 }
-
-// AUTHORIZED METADATA SCAN
 
 async function scanSitemap(env, chat, sitemapURL) {
   let sitemap;
@@ -343,8 +333,6 @@ async function scanSitemap(env, chat, sitemapURL) {
   }
 }
 
-// GENERAL LIST
-
 async function list(env, chat, table, fields, title) {
   const r = await db(env,
     `${table}?select=${fields}&order=created_at.desc&limit=15`
@@ -361,8 +349,6 @@ async function list(env, chat, table, fields, title) {
     ).join("\n\n")
   );
 }
-
-// MODERATION QUEUE
 
 async function showQueue(env, chat) {
   const r = await db(env,
@@ -382,8 +368,6 @@ async function showQueue(env, chat) {
     "\n\nUse /approve ID or /reject ID"
   );
 }
-
-// APPROVE / REJECT
 
 async function reviewEntry(env, chat, action, args) {
   const id = args[0];
@@ -440,8 +424,6 @@ async function reviewEntry(env, chat, action, args) {
   );
 }
 
-// STATISTICS
-
 async function stats(env, chat) {
   const tables = [
     "sources", "videos", "categories",
@@ -465,8 +447,6 @@ async function stats(env, chat) {
 
   return msg(env, chat, output);
 }
-
-// COMMAND HANDLER
 
 async function command(env, chat, text) {
   const [cmd, ...args] = text.trim().split(/\s+/);
@@ -540,8 +520,6 @@ async function command(env, chat, text) {
   }
 }
 
-// CALLBACK HANDLER
-
 async function callback(env, query) {
   const chat = query.message.chat.id;
 
@@ -589,11 +567,40 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
+    // ADMIN PANEL ROUTES - MUST BE BEFORE TELEGRAM CHECK
+
+    if (
+      request.method === "GET" &&
+      (url.pathname === "/admin" ||
+       url.pathname === "/admin/" ||
+       url.pathname === "/admin.html")
+    ) {
+      if (!env.ASSETS) {
+        return new Response("ASSETS binding missing", { status: 503 });
+      }
+
+      const assetURL = new URL("/admin.html", request.url);
+      const assetRequest = new Request(assetURL.toString(), {
+        method: "GET",
+        headers: request.headers
+      });
+
+      const assetResponse = await env.ASSETS.fetch(assetRequest);
+
+      if (assetResponse.status === 404) {
+        return new Response("admin.html not found in public folder", {
+          status: 404
+        });
+      }
+
+      return assetResponse;
+    }
+
     if (request.method === "GET" && url.pathname === "/") {
       return Response.json({
         status: "online",
         project: "Viralkandmms.in",
-        version: "4.1"
+        version: "4.2"
       });
     }
 
