@@ -175,9 +175,9 @@ async function loadVideos(){
   const {data,error}=await query;
 
   if(error){
-    statusEl.textContent="Unable to load content. Please try again.";
-    console.error(error);
-    return;
+  statusEl.textContent = "Database Error: " + error.message;
+  console.error("Supabase Error:", error);
+  return;
   }
 
   if(page===0) videosEl.innerHTML="";
