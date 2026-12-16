@@ -20,10 +20,9 @@ async function db(env, path, options = {}) {
   return fetch(`${env.SUPABASE_URL.replace(/\/+$/, "")}/rest/v1/${path}`, {
     ...options,
     headers: {
-      apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-      Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
-      "Content-Type": "application/json",
-      ...(options.headers || {})
+  apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+  "Content-Type": "application/json",
+  ...(options.headers || {})
     }
   });
 }
