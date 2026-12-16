@@ -1,0 +1,173 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Viralkandmms Admin</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090812;color:#fff;font-family:Arial,sans-serif}
+.container{max-width:1100px;margin:auto;padding:22px}
+.card{background:#151322;border:1px solid #302544;border-radius:15px;padding:20px;margin:15px 0}
+h1,h2{color:#c69cff}
+input,button,select{width:100%;padding:13px;margin:7px 0;border-radius:9px;border:1px solid #423354;background:#0e0c18;color:white}
+button{background:#762ce0;border:0;font-weight:bold;cursor:pointer}
+button.secondary{background:#302442}
+.nav{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.item{padding:12px;background:#201a30;border-radius:9px;margin:8px 0;overflow-wrap:anywhere}
+small{color:#b9a9cb}
+.hidden{display:none}
+.status{color:#c7a4ff}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>VIRALKANDMMS</h1>
+  <small>OWNER ADMIN PANEL V1</small>
+
+  <section id="login" class="card">
+    <h2>Owner Login</h2>
+    <input id="email" type="email" placeholder="Admin email">
+    <input id="password" type="password" placeholder="Password">
+    <button onclick="login()">LOGIN</button>
+    <p id="loginMessage"></p>
+  </section>
+
+  <section id="dashboard" class="hidden">
+    <div class="card">
+      <h2>Dashboard</h2>
+      <p id="welcome">Owner Panel</p>
+      <div class="nav">
+        <button onclick="loadTable('sources')">Sources</button>
+        <button onclick="loadTable('import_queue')">Import Queue</button>
+        <button onclick="loadTable('videos')">Videos</button>
+        <button onclick="loadTable('categories')">Categories</button>
+        <button onclick="loadTable('import_jobs')">Import Jobs</button>
+        <button onclick="loadTable('import_activity')">Activity</button>
+      </div>
+      <button class="secondary" onclick="logout()">LOGOUT</button>
+    </div>
+
+    <div class="card">
+      <h2 id="sectionTitle">Overview</h2>
+      <div id="results">Select a section above.</div>
+    </div>
+  </section>
+</div>
+
+<script>
+const SUPABASE_URL = "https://sljopgkgtjdjngojhfda.supabase.co";
+const SUPABASE_KEY = "sb_publishable_Ps0P32M8EsNKw0-1YOg1hA_v9d2wZUi";
+
+const client = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+const allowedTables = [
+  "sources","import_queue","videos",
+  "categories","import_jobs","import_activity"
+];
+
+function escapeHTML(value){
+  return String(value ?? "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",
+    '"':"&quot;","'":"&#39;"
+  })[c]);
+}
+
+async function checkOwner(){
+  const {data:{user}} = await client.auth.getUser();
+  if(!user) return showLogin();
+
+  const {data,error} = await client
+    .from("admin_users")
+    .select("role,is_active")
+    .eq("user_id",user.id)
+    .maybeSingle();
+
+  if(error || !data || !data.is_active ||
+     !["owner","admin"].includes(data.role)){
+    await client.auth.signOut();
+    return showLogin("Access denied.");
+  }
+
+  document.getElementById("login").classList.add("hidden");
+  document.getElementById("dashboard").classList.remove("hidden");
+  document.getElementById("welcome").textContent =
+    "Logged in: " + user.email;
+}
+
+function showLogin(error=""){
+  document.getElementById("login").classList.remove("hidden");
+  document.getElementById("dashboard").classList.add("hidden");
+  document.getElementById("loginMessage").textContent=error;
+}
+
+async function login(){
+  const email=document.getElementById("email").value.trim();
+  const password=document.getElementById("password").value;
+
+  const {error}=await client.auth.signInWithPassword({
+    email,password
+  });
+
+  if(error){
+    document.getElementById("loginMessage").textContent=error.message;
+    return;
+  }
+
+  await checkOwner();
+}
+
+async function logout(){
+  await client.auth.signOut();
+  showLogin();
+}
+
+async function loadTable(table){
+  if(!allowedTables.includes(table)) return;
+
+  const title=document.getElementById("sectionTitle");
+  const results=document.getElementById("results");
+  title.textContent=table.toUpperCase();
+  results.textContent="Loading...";
+
+  const {data,error}=await client
+    .from(table)
+    .select("*")
+    .order("created_at",{ascending:false})
+    .limit(30);
+
+  if(error){
+    results.textContent="Error: "+error.message;
+    return;
+  }
+
+  if(!data.length){
+    results.textContent="No records found.";
+    return;
+  }
+
+  results.innerHTML=data.map(row=>{
+    const id=escapeHTML(row.id);
+    const title=escapeHTML(row.title || row.name || row.event_type || "Record");
+    const status=escapeHTML(row.status || "");
+    return `<div class="item">
+      <b>${title}</b><br>
+      <small>ID: ${id} | ${status}</small>
+      <pre style="white-space:pre-wrap;overflow-wrap:anywhere">${escapeHTML(JSON.stringify(row,null,2))}</pre>
+    </div>`;
+  }).join("");
+}
+
+client.auth.onAuthStateChange((event,session)=>{
+  if(event==="SIGNED_OUT") showLogin();
+});
+
+checkOwner();
+</script>
+</body>
+</html>
